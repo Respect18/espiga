@@ -91,7 +91,8 @@ const tips = () => {
 };
 
 /* ---------- pantallas ---------- */
-const banners = () => (S.demo ? `<div class="demo"><div class="wrap row"><span>Estás viendo datos de ejemplo</span><button data-a="real">Usar con mis datos</button></div></div>` : '') +
+let fresh = false;
+const banners = () => (fresh ? '<div class="demo"><div class="wrap row"><span>Hay una versión nueva</span><button data-a="reload">Actualizar</button></div></div>' : '') + (S.demo ? `<div class="demo"><div class="wrap row"><span>Estás viendo datos de ejemplo</span><button data-a="real">Usar con mis datos</button></div></div>` : '') +
   (canSave ? '' : `<div class="demo"><div class="wrap"><p style="padding:12px 0">Este navegador no está guardando los datos. Abre la app fuera del modo incógnito.</p></div></div>`);
 const bar = (title, unit, noNext) => `<div class="bar"><button data-a="${unit}-" aria-label="Anterior">${I.prev}</button><h1>${esc(title)}</h1><button data-a="${unit}+" aria-label="Siguiente" ${noNext ? 'disabled' : ''}>${I.next}</button></div>`;
 const cap = x => x[0].toUpperCase() + x.slice(1);
@@ -145,6 +146,7 @@ const studySec = m => {
   return `<section class="sec"><div class="row"><h2 class="ph">${pic('cursos')}Estudios bíblicos</h2><button class="btn text" data-a="study">Añadir</button></div>
       ${studies.length ? `<p class="soft">Marca los que dirigiste en ${C.monthName(ym)}: ${m.studies}</p><ul>${studies.map(x => `<li class="row"><label class="check"><input type="checkbox" data-study="${+x.id}" ${m.held.includes(x.id) ? 'checked' : ''}>${esc(x.a)}</label>${x.gone ? '' : `<button class="btn text" data-a="visit" data-id="${+x.id}" aria-label="Abrir ${esc(x.a)}">Abrir</button>`}</li>`).join('')}</ul>` : '<p class="soft">Añade cada estudio con iniciales o un apodo, y marca cada mes los que dirigiste.</p>'}</section>`;
 };
+const firstHelp = () => S.entries.length < 3 ? '<button class="btn text wide" style="margin-top:10px" data-a="help">¿Cómo se usa?</button>' : '';
 const entryList = m => m.list.length ? `<ul class="items">${m.list.map(e => `<li><button class="item" data-a="edit" data-id="${+e.id}">${e.tot ? '<span class="d"><span>Total del mes</span></span>' : `<span class="d"><b>${+e.d.slice(8)}</b><span>${DAYS[new Date(e.d + 'T12:00').getDay()]}</span></span>`}<span class="t">${esc(e.n || (e.t === 'c' ? 'Horas de crédito' : 'Predicación'))}${e.t === 'c' && e.n ? '<br><span class="soft small">Crédito</span>' : ''}</span><span class="h">${C.fmt(e.m)}</span></button></li>`).join('')}</ul>` : `<p class="soft">Todavía no hay nada en ${C.monthName(ym)}.</p>`;
 
 // Pantalla sencilla: letra grande, una acción principal y sin cronómetro.
@@ -157,7 +159,7 @@ const easyMes = () => {
   <div class="wrap"><section class="sec">${S.timer ? `<div class="timer" style="flex-wrap:wrap;margin-bottom:12px"><b id="clock" role="timer"></b><button data-a="stop">Terminar</button></div>` : ''}
     <button class="btn hot wide tall" data-a="add">${pic('anotar')}Anotar mis horas</button>
     <button class="btn wide tall" style="margin-top:12px" data-a="report">${pic('informe')}Ver mi informe</button>
-    ${due ? `<div class="note" style="margin-top:14px"><p>Falta entregar tu informe de ${C.monthName(prev)}.</p><button class="btn text" data-a="due">Ver ese informe</button></div>` : ''}${visitNote()}${tips()}</section>
+    ${due ? `<div class="note" style="margin-top:14px"><p>Falta entregar tu informe de ${C.monthName(prev)}.</p><button class="btn text" data-a="due">Ver ese informe</button></div>` : ''}${visitNote()}${tips()}${firstHelp()}</section>
     ${studySec(m)}
     <section class="sec"><h2>Lo que anotaste en ${name}</h2>${entryList(m)}</section></div>`;
 };
@@ -177,7 +179,7 @@ const pages = {
       ${S.timer ? `<div class="timer ${S.timer.on ? 'live' : ''}"><b id="clock" role="timer"></b><span class="row"><button data-a="pause">${S.timer.on ? 'Pausar' : 'Seguir'}</button><button data-a="stop">Terminar</button></span></div>
         <button class="btn wide" style="margin-top:10px" data-a="add">${I.plus}Anotar otro tiempo</button>`
       : `<div class="${ym === cur ? 'two' : ''}"><button class="tile hot" data-a="add">${pic('anotar')}Anotar horas</button>${ym === cur ? `<button class="tile" data-a="start">${pic('reloj')}Usar cronómetro</button>` : ''}</div>`}
-      ${due ? `<div class="note row" style="margin-top:14px"><span>Falta entregar tu informe de ${C.monthName(prev)}.</span><button class="btn text" data-a="due">Ver</button></div>` : ''}${visitNote()}${tips()}</section>
+      ${due ? `<div class="note row" style="margin-top:14px"><span>Falta entregar tu informe de ${C.monthName(prev)}.</span><button class="btn text" data-a="due">Ver</button></div>` : ''}${visitNote()}${tips()}${firstHelp()}</section>
       <section class="sec"><h2 class="ph">${pic('mes')}Tu ${C.monthName(ym)}</h2><p class="soft" style="margin:6px 0 12px">Toca un día para anotar o corregir sus horas.</p>${calendar(m)}</section>
       ${studySec(m)}
       <section class="sec"><h2>Registros</h2>${m.credit ? `<p class="soft">Además, ${C.fmt(m.credit)} de crédito, aparte de la meta</p>` : ''}
@@ -217,6 +219,7 @@ const pages = {
     const old = backupDue();
     return `${banners()}<header class="hero view"><div class="wrap"><h1 class="title">Tus datos</h1><p class="sub" style="margin-top:6px">Se guardan solo en este celular.</p></div></header>
     <div class="wrap"><section class="sec"><label class="check"><input type="checkbox" id="easy" ${S.easy ? 'checked' : ''}><span><b>Pantalla sencilla</b><br><span class="soft small">Letra grande y menos botones. No borra nada.</span></span></label></section>
+    <section class="sec two"><button class="btn" data-a="help">Cómo se usa</button><button class="btn" data-a="privacy">Privacidad</button></section>
     <section class="sec"><label class="f" style="margin-top:0" for="name">Nombre para el informe (opcional)<input id="name" maxlength="60" autocomplete="name" value="${esc(S.name)}"></label>
       <label class="f" for="from">Mes en que empieza tu cuenta<input id="from" type="month" required value="${S.from}" max="${C.ymOf(today())}"></label>
       <p class="soft small" style="margin-top:6px">Desde ese mes se suman 50 horas a tu meta del año.</p></section>
@@ -240,7 +243,7 @@ const welcome = () => `<header class="hero home">${motes}<div class="wrap"><h1 c
   <p class="soft" style="margin-top:8px">Si ya eras precursor regular en septiembre, déjalo así. Si empezaste después, elige ese mes.</p>
   <label class="f" for="from">Mes de inicio<input id="from" type="month" required value="${C.serviceYear(C.ymOf(today())) - 1}-09" max="${C.ymOf(today())}"></label>
   <label class="check note" style="margin-top:18px"><input type="checkbox" id="easy0"><span><b>Pantalla sencilla</b><br><span class="soft small">Letra grande y menos botones. Puedes cambiarla después.</span></span></label>
-  <p class="err" role="alert"></p><button class="btn main wide">Comenzar</button><button type="button" class="btn text wide" data-a="demo">Ver primero con datos de ejemplo</button>
+  <p class="err" role="alert"></p><button class="btn main wide">Comenzar</button><button type="button" class="btn text wide" data-a="demo">Ver primero con datos de ejemplo</button><button type="button" class="btn text wide" data-a="privacy">Privacidad</button>
   ${canInstall() ? `<div class="tip"><h3>Instálala en tu celular</h3>${installSteps()}</div>` : ''}</form>`}`;
 
 const tick = () => {
@@ -267,6 +270,30 @@ const render = () => {
 };
 
 /* ---------- hojas ---------- */
+const helpSheet = () => {
+  const items = [
+    ['anotar', S.easy ? 'Anotar mis horas' : 'Anotar horas', `En Mes, toca “${S.easy ? 'Anotar mis horas' : 'Anotar horas'}”, pon el tiempo y toca “Guardar”.`],
+    !S.easy && ['reloj', 'Usar cronómetro', 'Tócalo al empezar. Al final toca “Terminar”, revisa el tiempo y guárdalo.'],
+    ['mes', 'Corregir un error', S.easy ? 'Busca el registro en la lista de Mes y tócalo para cambiarlo o borrarlo.' : 'Toca el día en el calendario, o el registro en la lista, para cambiarlo o borrarlo.'],
+    ['pin', 'Anotar una visita', 'En Visitas, toca “Añadir visita”. Usa iniciales, marca el lugar y escribe una referencia.'],
+    ['mapa', 'Volver a una visita', 'Toca “Cómo llegar” y se abre Google Maps con ese lugar.'],
+    ['informe', 'Entregar tu informe', 'En Informe, toca “Copiar” o “Abrir WhatsApp”. Después marca “Ya lo entregué”.'],
+    ['cursos', 'Cuidar tus datos', 'En Datos, guarda un respaldo cada mes. Si cambias de celular, ábrelo allá con “Restaurar”.']
+  ].filter(Boolean);
+  open(`<h2>Cómo se usa</h2><ul class="help">${items.map(([i, t, d]) => `<li>${pic(i)}<span><b>${t}</b><br>${d}</span></li>`).join('')}</ul><button class="btn main wide" data-a="close">Entendido</button>`);
+};
+const privacySheet = () => open(`<h2>Privacidad</h2><div class="read">
+  <p><b>Lo que anotas se queda en este celular.</b> No hay cuentas, y quien hizo la app no puede ver tus horas ni tus visitas.</p>
+  <h3>Qué sale del celular</h3>
+  <ul><li><b>Al abrir la app:</b> Cloudflare, que la publica, recibe datos técnicos de la conexión, como tu dirección de internet.</li>
+  <li><b>Al ver el mapa:</b> OpenStreetMap sabe qué zona miras.</li>
+  <li><b>Al tocar “Cómo llegar”:</b> Google recibe ese punto.</li>
+  <li><b>Al enviar tu informe o tu respaldo:</b> lo recibe la app y la persona que elijas.</li></ul>
+  <h3>Tu ubicación</h3><p>Solo se usa cuando tú la pides para marcar una visita. La app no te sigue.</p>
+  <h3>Las personas que visitas</h3><p>Anota iniciales, no nombres completos, y nada que no quisieran ver escrito. Borra las visitas que ya no continúan.</p>
+  <h3>Ten en cuenta</h3><p>Quien use tu celular desbloqueado puede abrir la app. El respaldo no tiene clave: guárdalo en un lugar tuyo.</p>
+  <h3>Borrar</h3><p>“Borrar todo”, en Datos, elimina lo guardado en este celular. Los respaldos que hayas enviado se borran aparte.</p></div>
+  <button class="btn main wide" data-a="close">Cerrar</button>`);
 const open = html => { dropMaps(sheet); sheet.innerHTML = html; if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; };
 const entrySheet = (e, fromTimer) => {
   const isNew = !e.id, long = fromTimer && e.m >= 300;
@@ -375,6 +402,9 @@ const act = {
   async copy() { const t = C.report(S, ym); try { await navigator.clipboard.writeText(t); toast('Informe copiado'); } catch { const r = document.createRange(); r.selectNodeContents($('#paper')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Mantén pulsado el texto para copiarlo'); } },
   export: exportFile, sendfile: sendFile, savefile: saveFile,
   later(b) { (S.later ||= {})[b.dataset.id] = Date.now() + (b.dataset.id === 'backup' ? 7 : 30) * DAYMS; commit(); },
+  help() { helpSheet(); },
+  privacy() { privacySheet(); },
+  reload() { location.reload(); },
   skip() { skip = true; render(); scrollTo(0, 0); },
   async install() { const p = prompter; if (!p) return; prompter = null; p.prompt(); const r = await p.userChoice.catch(() => ({})); if (r.outcome !== 'accepted') prompter = p; else { justInstalled = true; toast('Espiga quedó instalada'); } if (!sheet.open) render(); }, import() { $('#file').click(); },
   wipe() { ask('¿Borrar todo?', 'Se eliminarán tus registros, visitas, estudios e informes de este celular. Sin un respaldo no se pueden recuperar.', 'Borrar todo', 'wipeyes'); },
@@ -441,8 +471,14 @@ document.addEventListener('input', e => {
   if (e.target.id === 'name') { S.name = e.target.value; save(); }
   if (e.target.id === 'notes') { S.notes[ym] = e.target.value; save(); const t = C.report(S, ym); $('#paper').textContent = t; $('#wa').href = 'https://wa.me/?text=' + encodeURIComponent(t); }
 });
+// Una versión nueva se avisa sin interrumpir: espera si hay una hoja abierta o alguien escribiendo.
+let pendingFresh = false;
+const showFresh = () => {
+  pendingFresh = sheet.open; if (pendingFresh) return;
+  fresh = true; if (!document.activeElement?.matches('input,textarea')) render();
+};
 addEventListener('hashchange', render);
-sheet.addEventListener('close', () => dropMaps(sheet));
+sheet.addEventListener('close', () => { dropMaps(sheet); if (pendingFresh) showFresh(); });
 // Con algo escrito, tocar fuera o el botón Atrás no cierran la hoja: hay que elegir Guardar o Cancelar.
 const unsaved = () => {
   const dirty = [...sheet.querySelectorAll('input,textarea')].some(i => i.type === 'checkbox' || i.type === 'radio' ? i.checked !== i.defaultChecked : i.value !== i.defaultValue) || (!!sheet.querySelector('#studyf') && JSON.stringify(loc) !== loc0);
@@ -456,5 +492,9 @@ let day = today();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && today() !== day && !sheet.open) { if (ym === C.ymOf(day)) ym = C.ymOf(today()); day = today(); sy = C.serviceYear(ym); render(); } });
 setInterval(tick, 1000);
 load(); save(); render();
-if ('serviceWorker' in navigator && !window.claude && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && !window.claude && location.protocol.startsWith('http')) {
+  const sw = navigator.serviceWorker, had = !!sw.controller;
+  sw.addEventListener('controllerchange', () => { if (had) showFresh(); });
+  sw.register('sw.js').then(reg => document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); })).catch(() => {});
+}
 }

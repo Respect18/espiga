@@ -172,3 +172,5 @@ a.btn.hot{color:#2b1a05}
 .steps{margin:10px 0 0;padding:0;counter-reset:s}.steps li{counter-increment:s;display:flex;gap:12px;align-items:center;min-height:40px;padding:4px 0}
 .steps li::before{content:counter(s);flex:none;width:30px;height:30px;border-radius:50%;background:var(--gold);color:#2b1a05;display:grid;place-items:center;font-weight:700}
 .steps svg.i{display:inline-block;vertical-align:-5px;margin:0 2px}
+.help{margin:10px 0 18px;padding:0;list-style:none}.help li{display:flex;gap:14px;align-items:center;padding:10px 0}.help b{font-size:18px}
+.read{margin:12px 0 20px}.read h3{font-size:18px;margin-top:18px}.read p{margin-top:6px}.read ul{margin:6px 0 0;padding-inline-start:20px;list-style:disc}.read li{padding:4px 0}
