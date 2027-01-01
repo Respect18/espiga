@@ -10,6 +10,7 @@ const I = {
 };
 const DAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 
+const PREVIEW = !!window.claude;
 let canSave = true, S = null, ym = C.ymOf(today()), sy = C.serviceYear(ym), undo = null, toastT;
 
 const load = () => { try { const r = localStorage.getItem(KEY); S = r ? C.upgrade({ ...C.blank(), ...JSON.parse(r) }) : C.blank(); } catch { S = C.blank(); } };
@@ -17,6 +18,8 @@ const save = () => {
   try { localStorage.setItem(KEY, JSON.stringify(S)); canSave = true; } catch { canSave = false; }
 };
 const commit = () => { save(); render(); };
+// Pide al navegador que no borre los datos si falta espacio.
+const keep = () => { navigator.storage?.persist?.().catch(() => {}); };
 const toast = (text, back) => {
   undo = back || null;
   toastEl.innerHTML = `<span>${esc(text)}</span>${back ? '<button data-a="undo">Deshacer</button>' : ''}`;
@@ -63,6 +66,30 @@ const calendar = m => {
   }).join('')}</div>`;
 };
 
+/* ---------- instalar y respaldo ---------- */
+const HOME = 'https://espiga-horas.pages.dev/', MOVED = location.hostname === 'respect18.github.io';
+const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), ANDROID = /Android/.test(UA);
+// Navegador que abren por dentro otras apps, como WhatsApp o Facebook: desde ahí no se puede instalar.
+const INAPP = (IOS && !/Safari\//.test(UA)) || /; wv\)|FBAN|FBAV|Instagram/.test(UA);
+const installed = () => navigator.standalone === true || matchMedia('(display-mode:standalone)').matches;
+const canInstall = () => !PREVIEW && !MOVED && !justInstalled && !installed() && (IOS || ANDROID || !!prompter);
+let prompter = null, justInstalled = false;
+const shareIcon = icon('<path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/>');
+const installSteps = () => INAPP ? `<p>Estás en el navegador de otra app. Abre el menú de la esquina y elige “Abrir en ${IOS ? 'Safari' : 'Chrome'}”. Desde ahí podrás instalarla.</p>`
+  : IOS ? `<ol class="steps"><li><span>Toca Compartir ${shareIcon}</span></li><li><span>Elige “Agregar a inicio”</span></li><li><span>Abre Espiga desde su nuevo icono</span></li></ol>`
+  : prompter ? '<button type="button" class="btn main wide" data-a="install">Instalar</button>'
+  : '<ol class="steps"><li><span>Toca los tres puntos del navegador</span></li><li><span>Elige “Agregar a la pantalla principal”</span></li><li><span>Abre Espiga desde su nuevo icono</span></li></ol>';
+const DAYMS = 864e5;
+const backupDue = () => !S.demo && (S.entries.length > 4 || S.studies.length > 2) && (!S.backup || Date.now() - S.backup > 30 * DAYMS);
+const later = k => S.later?.[k] > Date.now();
+// Un solo aviso a la vez: primero proteger lo anotado, después instalar.
+const tips = () => {
+  if (MOVED && !S.demo) return `<div class="tip"><h3>Espiga se mudó</h3><p>Guarda un respaldo aquí, abre la nueva dirección y restáuralo allá, en Datos.</p><button class="btn main wide" data-a="export">Guardar respaldo</button><a class="btn wide" href="${HOME}">Abrir la nueva dirección</a></div>`;
+  if (backupDue() && !later('backup')) return `<div class="tip"><h3>Protege lo que anotaste</h3><p>${S.backup ? 'Ya pasó un mes desde tu último respaldo.' : 'Todavía no tienes un respaldo.'} Si pierdes el celular, es lo único que recupera tus horas.</p><button class="btn main wide" data-a="export">Guardar respaldo</button><button class="btn text wide" data-a="later" data-id="backup">Recordármelo en 7 días</button></div>`;
+  if (canInstall() && S.entries.length && !S.demo && !later('install')) return `<div class="tip"><h3>Instala Espiga en tu celular</h3><p>${IOS ? 'Si no la instalas, el iPhone puede borrar lo que anotaste cuando pases días sin abrirla. Antes de instalarla, guarda un respaldo en Datos: lo anotado aquí no pasa solo.' : 'Se abre con un toque y funciona sin internet.'}</p>${installSteps()}<button class="btn text wide" data-a="later" data-id="install">Ahora no</button></div>`;
+  return '';
+};
+
 /* ---------- pantallas ---------- */
 const banners = () => (S.demo ? `<div class="demo"><div class="wrap row"><span>Estás viendo datos de ejemplo</span><button data-a="real">Usar con mis datos</button></div></div>` : '') +
   (canSave ? '' : `<div class="demo"><div class="wrap"><p style="padding:12px 0">Este navegador no está guardando los datos. Abre la app fuera del modo incógnito.</p></div></div>`);
@@ -79,9 +106,8 @@ const visitItem = x => `<li class="visit"><button data-a="visit" data-id="${+x.i
 
 // Proveedor del mapa: se cambia aquí. OpenStreetMap exige mostrar su nombre.
 const TILES = { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', max: 19, by: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' };
-const PREVIEW = !!window.claude;
 const noMap = () => PREVIEW ? 'El mapa y tu ubicación funcionarán cuando la app esté publicada. Esta vista de prueba los bloquea.' : navigator.onLine ? '' : 'Sin internet no se puede ver el mapa. Lo demás funciona igual.';
-let leaf, loc = null, kind = '', mapOn = false;
+let leaf, loc = null, loc0 = 'null', kind = '', mapOn = false;
 const needLeaflet = () => leaf ||= new Promise((ok, no) => {
   const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = 'lib/leaflet.css'; document.head.append(c);
   const s = document.createElement('script'); s.src = 'lib/leaflet.js'; s.onload = ok; s.onerror = () => { leaf = null; s.remove(); no(); }; document.head.append(s);
@@ -131,7 +157,7 @@ const easyMes = () => {
   <div class="wrap"><section class="sec">${S.timer ? `<div class="timer" style="flex-wrap:wrap;margin-bottom:12px"><b id="clock" role="timer"></b><button data-a="stop">Terminar</button></div>` : ''}
     <button class="btn hot wide tall" data-a="add">${pic('anotar')}Anotar mis horas</button>
     <button class="btn wide tall" style="margin-top:12px" data-a="report">${pic('informe')}Ver mi informe</button>
-    ${due ? `<div class="note" style="margin-top:14px"><p>Falta entregar tu informe de ${C.monthName(prev)}.</p><button class="btn text" data-a="due">Ver ese informe</button></div>` : ''}${visitNote()}</section>
+    ${due ? `<div class="note" style="margin-top:14px"><p>Falta entregar tu informe de ${C.monthName(prev)}.</p><button class="btn text" data-a="due">Ver ese informe</button></div>` : ''}${visitNote()}${tips()}</section>
     ${studySec(m)}
     <section class="sec"><h2>Lo que anotaste en ${name}</h2>${entryList(m)}</section></div>`;
 };
@@ -151,7 +177,7 @@ const pages = {
       ${S.timer ? `<div class="timer ${S.timer.on ? 'live' : ''}"><b id="clock" role="timer"></b><span class="row"><button data-a="pause">${S.timer.on ? 'Pausar' : 'Seguir'}</button><button data-a="stop">Terminar</button></span></div>
         <button class="btn wide" style="margin-top:10px" data-a="add">${I.plus}Anotar otro tiempo</button>`
       : `<div class="${ym === cur ? 'two' : ''}"><button class="tile hot" data-a="add">${pic('anotar')}Anotar horas</button>${ym === cur ? `<button class="tile" data-a="start">${pic('reloj')}Usar cronómetro</button>` : ''}</div>`}
-      ${due ? `<div class="note row" style="margin-top:14px"><span>Falta entregar tu informe de ${C.monthName(prev)}.</span><button class="btn text" data-a="due">Ver</button></div>` : ''}${visitNote()}</section>
+      ${due ? `<div class="note row" style="margin-top:14px"><span>Falta entregar tu informe de ${C.monthName(prev)}.</span><button class="btn text" data-a="due">Ver</button></div>` : ''}${visitNote()}${tips()}</section>
       <section class="sec"><h2 class="ph">${pic('mes')}Tu ${C.monthName(ym)}</h2><p class="soft" style="margin:6px 0 12px">Toca un día para anotar o corregir sus horas.</p>${calendar(m)}</section>
       ${studySec(m)}
       <section class="sec"><h2>Registros</h2>${m.credit ? `<p class="soft">Además, ${C.fmt(m.credit)} de crédito, aparte de la meta</p>` : ''}
@@ -188,7 +214,7 @@ const pages = {
       <label class="check" style="margin-top:12px"><input type="checkbox" id="sent" ${sent ? 'checked' : ''}><b>Ya lo entregué</b></label></section></div>`;
   },
   ajustes() {
-    const old = !S.demo && S.entries.length > 4 && (!S.backup || Date.now() - S.backup > 30 * 864e5);
+    const old = backupDue();
     return `${banners()}<header class="hero view"><div class="wrap"><h1 class="title">Tus datos</h1><p class="sub" style="margin-top:6px">Se guardan solo en este celular.</p></div></header>
     <div class="wrap"><section class="sec"><label class="check"><input type="checkbox" id="easy" ${S.easy ? 'checked' : ''}><span><b>Pantalla sencilla</b><br><span class="soft small">Letra grande y menos botones. No borra nada.</span></span></label></section>
     <section class="sec"><label class="f" style="margin-top:0" for="name">Nombre para el informe (opcional)<input id="name" maxlength="60" autocomplete="name" value="${esc(S.name)}"></label>
@@ -196,8 +222,8 @@ const pages = {
       <p class="soft small" style="margin-top:6px">Desde ese mes se suman 50 horas a tu meta del año.</p></section>
     <section class="sec"><h2>Respaldo</h2><p class="soft" style="margin:8px 0 14px">Si pierdes el celular o borras los datos del navegador, solo podrás recuperarlos con este archivo. Guárdalo en un lugar tuyo: contiene todo tu registro y tus visitas.</p>
       ${old ? '<p class="note" style="margin-bottom:12px">No has hecho un respaldo en los últimos 30 días.</p>' : ''}
-      <div class="two"><button class="btn main" data-a="export">Guardar respaldo</button><button class="btn" data-a="import">Restaurar</button></div><input type="file" id="file" accept=".json,application/json" hidden></section>
-    <section class="sec"><h2>Instalar en el celular</h2><p class="soft" style="margin-top:8px">En Android, abre el menú de Chrome y elige “Agregar a la pantalla principal”. En iPhone, toca Compartir en Safari y elige “Agregar a inicio”. Así abre sin internet.</p></section>
+      <div class="two"><button class="btn main" data-a="export">Guardar respaldo</button><button class="btn" data-a="import">Restaurar</button></div><input type="file" id="file" accept=".json,.txt,application/json,text/plain" hidden></section>
+    ${installed() ? '' : `<section class="sec"><h2>Instalar en el celular</h2><p class="soft" style="margin-top:8px">${IOS ? 'Así abre sin internet y el iPhone no borra lo que anotas. Lo que ya escribiste aquí no pasa solo: guarda un respaldo antes y restáuralo en la app instalada.' : 'Así se abre con un toque y sin internet.'}</p>${installSteps()}</section>`}
     <section class="sec"><h2>Sobre esta app</h2><p class="soft" style="margin-top:8px">Es una herramienta independiente. No es una app oficial ni está afiliada a ninguna organización religiosa. No usa cuentas, anuncios ni seguimiento. Las ilustraciones se crearon con la inteligencia artificial de Canva. El mapa usa datos de OpenStreetMap y el programa Leaflet.</p>
       <button class="btn line wide" style="margin-top:16px;color:var(--red)" data-a="wipe">Borrar todo</button></section></div>`;
   }
@@ -206,12 +232,16 @@ const TABS = [['mes', 'Mes'], ['visitas', 'Visitas'], ['anio', 'Año'], ['inform
 const TABPIC = { mes: 'mes', visitas: 'mapa', anio: 'espiga', informe: 'informe', ajustes: 'anotar' };
 const route = () => { const h = location.hash.slice(1); return pages[h] && !(S.easy && h === 'anio') ? h : 'mes'; };
 
+let skip = false;
+// En iPhone la app instalada guarda sus datos aparte: conviene instalarla antes de anotar.
 const welcome = () => `<header class="hero home">${motes}<div class="wrap"><h1 class="title">Tus horas de precursor</h1><p class="sub">Lleva tus 50 horas del mes y tus 600 del año. Todo queda en tu celular.</p></div></header>
+  ${MOVED ? `<div class="wrap sec"><h2>Espiga se mudó</h2><p class="soft" style="margin-top:8px">Empieza en la dirección nueva.</p><a class="btn main wide" style="margin-top:16px" href="${HOME}">Abrir Espiga</a></div>` : IOS && canInstall() && !skip ? `<div class="wrap sec"><h2>Primero, instálala</h2><p class="soft" style="margin-top:8px">Así el iPhone no borra lo que anotas y se abre sin internet.</p>${installSteps()}<button class="btn text wide" style="margin-top:16px" data-a="skip">Seguir sin instalar</button><button type="button" class="btn text wide" data-a="demo">Ver con datos de ejemplo</button></div>` : `
   <form class="wrap sec" id="start"><h2>¿Desde qué mes llevamos la cuenta?</h2>
   <p class="soft" style="margin-top:8px">Si ya eras precursor regular en septiembre, déjalo así. Si empezaste después, elige ese mes.</p>
   <label class="f" for="from">Mes de inicio<input id="from" type="month" required value="${C.serviceYear(C.ymOf(today())) - 1}-09" max="${C.ymOf(today())}"></label>
   <label class="check note" style="margin-top:18px"><input type="checkbox" id="easy0"><span><b>Pantalla sencilla</b><br><span class="soft small">Letra grande y menos botones. Puedes cambiarla después.</span></span></label>
-  <p class="err" role="alert"></p><button class="btn main wide">Comenzar</button><button type="button" class="btn text wide" data-a="demo">Ver primero con datos de ejemplo</button></form>`;
+  <p class="err" role="alert"></p><button class="btn main wide">Comenzar</button><button type="button" class="btn text wide" data-a="demo">Ver primero con datos de ejemplo</button>
+  ${canInstall() ? `<div class="tip"><h3>Instálala en tu celular</h3>${installSteps()}</div>` : ''}</form>`}`;
 
 const tick = () => {
   const c = $('#clock'); if (!c || !S.timer) return;
@@ -256,7 +286,7 @@ const entrySheet = (e, fromTimer) => {
 const sheetId = () => sheet.querySelector('[data-id]').dataset.id;
 const badPaste = t => /goo\.gl/.test(t) ? 'Los enlaces cortos no traen el punto. En Google Maps mantén pulsado el lugar y copia los números que aparecen.' : 'No encuentro el punto en ese texto. Pega los números que muestra Google Maps, como -13.16040, -74.22580.';
 const studySheet = (x, k, held) => {
-  loc = x && x.lat != null ? { lat: x.lat, lng: x.lng } : null; k = x ? x.k || 'e' : k;
+  loc = x && x.lat != null ? { lat: x.lat, lng: x.lng } : null; k = x ? x.k || 'e' : k; loc0 = JSON.stringify(loc);
   open(`<form id="studyf" data-id="${x ? +x.id : 0}" ${held ? 'data-held="1"' : ''} novalidate><h2>${x ? 'Editar visita' : k === 'e' ? 'Añadir estudio' : 'Añadir visita'}</h2>
   <fieldset class="seg"><legend>Tipo</legend>${[['r', 'Revisita'], ['e', 'Estudio']].map(([v, t]) => `<label><input type="radio" name="k" value="${v}" ${k === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>
   <label class="f" for="sa">Iniciales o apodo<input id="sa" maxlength="30" value="${x ? esc(x.a) : ''}" autocomplete="off"></label><p class="soft small" style="margin-top:6px">No escribas su nombre completo, teléfono ni datos de salud.</p>
@@ -282,17 +312,24 @@ const visitSheet = x => open(`<div data-id="${+x.id}"><div class="row"><h2>${esc
   <button class="btn text wide" style="margin-top:6px" data-a="close">Cerrar</button></div>`);
 const ask = (title, text, yes, act) => open(`<h2>${title}</h2><p style="margin-top:10px">${text}</p><button class="btn main wide" style="margin-top:20px" data-a="${act}">${yes}</button><button class="btn text wide" data-a="close">Cancelar</button>`);
 
-const exportFile = async () => {
-  const data = JSON.stringify({ app: 'espiga', saved: new Date().toISOString(), data: { ...S, timer: null } }, null, 1), filename = `espiga-respaldo-${today()}.json`;
-  const ok = () => { S.backup = Date.now(); commit(); toast('Respaldo guardado'); };
+const backupFile = () => ({ data: JSON.stringify({ app: 'espiga', saved: new Date().toISOString(), data: { ...S, timer: null, later: undefined } }, null, 1), name: `espiga-respaldo-${today()}` });
+const backedUp = () => { S.backup = Date.now(); sheet.close(); commit(); toast('Respaldo guardado'); };
+// Los celulares no dejan compartir archivos .json: se envía como .txt con el mismo contenido.
+const shareable = () => { const b = backupFile(); return new File([b.data], b.name + '.txt', { type: 'text/plain' }); };
+const canShare = () => { try { return !PREVIEW && !!navigator.canShare?.({ files: [shareable()] }); } catch { return false; } };
+const exportFile = () => canShare() ? open(`<h2>Guardar respaldo</h2><p style="margin-top:10px">Envíatelo a ti, por ejemplo a tu propio chat de WhatsApp o a Drive. Así lo tendrás aunque pierdas el celular.</p><p class="note" style="margin-top:14px">Contiene tus horas y tus visitas con su ubicación. No lo mandes a otras personas.</p>
+  <button class="btn main wide" style="margin-top:18px" data-a="sendfile">Enviármelo</button><button class="btn wide" style="margin-top:10px" data-a="savefile">Guardar en este celular</button><button class="btn text wide" data-a="close">Cancelar</button>`) : saveFile();
+const sendFile = async () => { try { await navigator.share({ files: [shareable()], title: 'Respaldo de Espiga' }); backedUp(); } catch (e) { if (e.name !== 'AbortError') saveFile(); } };
+const saveFile = async () => {
+  const { data, name } = backupFile(), filename = name + '.json';
   try {
     if (window.claude?.use) {
       const d = await window.claude.use('downloads');
       if (!d) return toast('Aquí no se pueden guardar archivos');
-      await d.save({ filename, data }); return ok();
+      await d.save({ filename, data }); return backedUp();
     }
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = filename;
-    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); ok();
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); backedUp();
   } catch { toast('No se guardó el respaldo'); }
 };
 
@@ -305,7 +342,7 @@ const act = {
   day(b) { const l = S.entries.filter(x => x.d === b.dataset.d && !x.tot); entrySheet(l.length === 1 ? l[0] : { d: b.dataset.d, t: 'p' }); },
   step(b) { const i = $('#' + b.dataset.f), max = +i.max; i.value = Math.min(max, Math.max(0, (+i.value || 0) + +b.dataset.n)); },
   due() { ym = C.addM(C.ymOf(today()), -1); location.hash = 'informe'; },
-  start() { S.timer = { on: Date.now(), acc: 0, d: today() }; commit(); navigator.storage?.persist?.().catch(() => {}); },
+  start() { S.timer = { on: Date.now(), acc: 0, d: today() }; commit(); keep(); },
   pause() { const t = S.timer; if (!t) return render(); t.acc = C.elapsed(t, Date.now()); t.on = t.on ? null : Date.now(); commit(); },
   stop() { const t = S.timer; if (!t) return render(); entrySheet({ m: Math.max(1, Math.round(C.elapsed(t, Date.now()) / 6e4)), d: t.d, t: 'p' }, true); },
   drop() { const t = S.timer; S.timer = null; sheet.close(); commit(); toast('Tiempo descartado', () => { S.timer = t; }); },
@@ -336,7 +373,10 @@ const act = {
   },
   offstudy() { const x = S.studies.find(s => s.id === +sheetId()); if (x.off) delete x.off; else x.off = true; sheet.close(); commit(); },
   async copy() { const t = C.report(S, ym); try { await navigator.clipboard.writeText(t); toast('Informe copiado'); } catch { const r = document.createRange(); r.selectNodeContents($('#paper')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Mantén pulsado el texto para copiarlo'); } },
-  export: exportFile, import() { $('#file').click(); },
+  export: exportFile, sendfile: sendFile, savefile: saveFile,
+  later(b) { (S.later ||= {})[b.dataset.id] = Date.now() + (b.dataset.id === 'backup' ? 7 : 30) * DAYMS; commit(); },
+  skip() { skip = true; render(); scrollTo(0, 0); },
+  async install() { const p = prompter; if (!p) return; prompter = null; p.prompt(); const r = await p.userChoice.catch(() => ({})); if (r.outcome !== 'accepted') prompter = p; else { justInstalled = true; toast('Espiga quedó instalada'); } if (!sheet.open) render(); }, import() { $('#file').click(); },
   wipe() { ask('¿Borrar todo?', 'Se eliminarán tus registros, visitas, estudios e informes de este celular. Sin un respaldo no se pueden recuperar.', 'Borrar todo', 'wipeyes'); },
   wipeyes() { S = C.blank(); ym = C.ymOf(today()); sy = C.serviceYear(ym); sheet.close(); save(); location.hash = 'mes'; render(); scrollTo(0, 0); },
   real() { act.wipeyes(); }, demo() { S = C.demo(today()); commit(); scrollTo(0, 0); },
@@ -345,7 +385,7 @@ const act = {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (b) return act[b.dataset.a](b);
   const q = e.target.closest('[data-q]'); if (q) { $('#eh').value = Math.floor(q.dataset.q / 60); $('#em').value = q.dataset.q % 60; return; }
-  if (e.target === sheet) { const r = sheet.getBoundingClientRect(); if (e.clientY < r.top) sheet.close(); }
+  if (e.target === sheet) { const r = sheet.getBoundingClientRect(); if (e.clientY < r.top && !unsaved()) sheet.close(); }
 });
 document.addEventListener('submit', e => {
   e.preventDefault(); const f = e.target, err = f.querySelector('.err');
@@ -363,7 +403,7 @@ document.addEventListener('submit', e => {
   } else if (f.id === 'start') {
     const from = $('#from').value;
     if (!/^\d{4}-\d{2}$/.test(from) || from > C.ymOf(today())) { err.textContent = 'Elige el mes actual o uno anterior.'; return; }
-    S.from = from; S.easy = $('#easy0').checked; commit(); scrollTo(0, 0);
+    S.from = from; S.easy = $('#easy0').checked; keep(); commit(); scrollTo(0, 0);
   } else if (f.id === 'studyf') {
     const a = $('#sa').value.trim(), id = +f.dataset.id; if (!a) { err.textContent = 'Escribe iniciales o un apodo.'; $('#sa').focus(); return; }
     const paste = $('#paste')?.value.trim(); if (paste && !C.parsePoint(paste)) { err.textContent = badPaste(paste); $('#paste').focus(); return; }
@@ -393,7 +433,7 @@ document.addEventListener('change', e => {
   else if (t.id === 'sent') { if (t.checked) S.sent[ym] = today(); else delete S.sent[ym]; commit(); }
   else if (t.id === 'file' && t.files[0]) t.files[0].text().then(x => {
     const s = C.restore(x); t.value = ''; if (!s) return toast('Ese archivo no es un respaldo de Espiga');
-    const old = S; S = s; commit(); toast('Datos restaurados', () => { S = old; });
+    const old = S; S = s; keep(); commit(); toast('Datos restaurados', () => { S = old; });
   });
 });
 document.addEventListener('input', e => {
@@ -403,6 +443,14 @@ document.addEventListener('input', e => {
 });
 addEventListener('hashchange', render);
 sheet.addEventListener('close', () => dropMaps(sheet));
+// Con algo escrito, tocar fuera o el botón Atrás no cierran la hoja: hay que elegir Guardar o Cancelar.
+const unsaved = () => {
+  const dirty = [...sheet.querySelectorAll('input,textarea')].some(i => i.type === 'checkbox' || i.type === 'radio' ? i.checked !== i.defaultChecked : i.value !== i.defaultValue) || (!!sheet.querySelector('#studyf') && JSON.stringify(loc) !== loc0);
+  if (dirty) { const err = sheet.querySelector('.err'); err.textContent = 'Lo que escribiste no se ha guardado. Usa los botones de abajo para guardarlo o salir.'; err.scrollIntoView({ block: 'center' }); }
+  return dirty;
+};
+sheet.addEventListener('cancel', e => { if (unsaved()) e.preventDefault(); });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompter = e; if (!sheet.open && !view.contains(document.activeElement)) render(); });
 addEventListener('storage', e => { if (e.key === KEY || e.key === null) { load(); if (!sheet.open) render(); } });
 let day = today();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && today() !== day && !sheet.open) { if (ym === C.ymOf(day)) ym = C.ymOf(today()); day = today(); sy = C.serviceYear(ym); render(); } });

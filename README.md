@@ -2,13 +2,13 @@
 
 App web para celular que ayuda a los precursores regulares a llevar sus horas: 50 al mes y 600 al año de servicio. Incluye calendario, cronómetro, informe para copiar, revisitas y estudios con ubicación y mapa.
 
-**Abrir la app:** https://respect18.github.io/espiga/
+**Abrir la app:** https://espiga-horas.pages.dev/
 
 - Sin cuentas, anuncios ni seguimiento. Los datos se guardan solo en el celular.
 - Es una herramienta independiente, sin relación con ninguna organización religiosa.
 
 ## Carpetas
-- `docs/`: la app completa (HTML, CSS y JavaScript). Es lo único que publica GitHub Pages.
+- `docs/`: la app completa (HTML, CSS y JavaScript). Es lo único que se publica, en Cloudflare Pages.
 - `pruebas/`: pruebas automáticas con Playwright.
 
 ## Abrirla en una computadora
